@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Map Showing the Distribution of Schools in Portland, Oregon (2026) — Data Visualization of Schools and Geographic Features.">
+  <title>Distribution of Schools in Portland, Oregon (2026)</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <!-- Leaflet.markercluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin=""/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin=""/>
+  <!-- Leaflet.fullscreen -->
+  <link href='https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/leaflet.fullscreen.css' rel='stylesheet' />
+  <!-- Turf.js for Spatial Analysis -->
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+  <!-- Dashboard CSS -->
+  <link rel="stylesheet" href="css/style.css?v=13">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ─── HEADER ──────────────────────────────────────────────────────────── -->
+  <header id="app-header">
+    <div class="header-brand">
+      <svg class="header-logo-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <div>
+        <h1>Map Showing the Distribution of Schools in Portland, Oregon (2026)</h1>
+        <span class="header-subtitle">Data Visualization of Schools and Geographic Features</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <!-- Mobile sidebar toggle (visible on small screens) -->
+      <button id="mobile-menu-btn" title="Toggle Panel" aria-label="Toggle sidebar" style="display:none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <button id="reset-view" class="hdr-btn" title="Reset map to default extent">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 019-9 9.75 9.75 0 016.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 01-9 9 9.75 9.75 0 01-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        Reset View
+      </button>
+      <button id="export-csv" class="hdr-btn" title="Export schools as CSV">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </button>
+      <button id="reset-all" class="hdr-btn hdr-btn-outline" title="Reset all filters">
+        Clear All
+      </button>
+    </div>
+  </header>
+
+  <!-- ─── SIDEBAR BACKDROP (mobile) ─────────────────────────────────────── -->
+  <div id="sidebar-backdrop"></div>
+
+  <!-- ─── SIDEBAR TOGGLE ───────────────────────────────────────────────────── -->
+  <button id="sidebar-toggle" aria-label="Toggle sidebar">‹</button>
+
+  <!-- ─── SIDEBAR ─────────────────────────────────────────────────────────── -->
+  <aside id="sidebar">
+    <div id="sidebar-scroll">
+
+      <!-- ── SCHOOL VISUALIZATION ENGINE ───────────────────────────────────── -->
+      <div class="panel-section" id="visualization-control-section">
+        <div class="panel-title">SCHOOL VISUALIZATION</div>
+
+        <!-- Represent By -->
+        <div class="vis-control-group">
+          <label class="vis-label">Represent By</label>
+          <div class="vis-btn-group" id="vis-represent-group">
+            <button class="vis-btn active" data-value="single">Single</button>
+            <button class="vis-btn" data-value="level">Level</button>
+            <button class="vis-btn" data-value="type">Type</button>
+            <button class="vis-btn" data-value="district">District</button>
+          </div>
+        </div>
+
+        <!-- Color By -->
+        <div class="vis-control-group">
+          <label class="vis-label">Color By</label>
+          <div class="vis-btn-group" id="vis-color-group">
+            <button class="vis-btn" data-value="single">Single</button>
+            <button class="vis-btn active" data-value="level">Level</button>
+            <button class="vis-btn" data-value="type">Type</button>
+            <button class="vis-btn" data-value="district">District</button>
+          </div>
+        </div>
+
+        <!-- Size By -->
+        <div class="vis-control-group">
+          <label class="vis-label">Size By</label>
+          <div class="vis-btn-group" id="vis-size-group">
+            <button class="vis-btn active" data-value="fixed">Fixed</button>
+            <button class="vis-btn" data-value="level">Level</button>
+            <button class="vis-btn" data-value="type">Type</button>
+            <button class="vis-btn disabled" data-value="attribute" title="No numeric attribute available" disabled>Attribute</button>
+          </div>
+          <div class="vis-sub-note" style="display:none;">(No numeric attribute available)</div>
+        </div>
+
+        <!-- Labels -->
+        <div class="vis-control-group">
+          <label class="vis-label">Labels</label>
+          <div class="vis-btn-group" id="vis-label-group">
+            <button class="vis-btn active" data-value="none">None</button>
+            <button class="vis-btn" data-value="name">School Name</button>
+            <button class="vis-btn" data-value="level">Level</button>
+            <button class="vis-btn" data-value="district">District</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── School Explorer ───────────────────────────────────────────────── -->
+      <div class="panel-section">
+        <div class="panel-title">School Explorer</div>
+
+        <!-- Search -->
+        <div class="search-wrap" role="search">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input type="search" id="search-input" placeholder="Search school, district, city…" autocomplete="off" aria-label="Search schools">
+          <button id="search-clear" title="Clear">✕</button>
+        </div>
+        <div id="search-suggestions"></div>
+
+        <!-- Simple Filters -->
+        <div class="filter-group">
+          <label class="filter-label" for="filter-level">School Level</label>
+          <select id="filter-level" class="filter-select">
+            <option value="all">All Levels</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="filter-district">District</label>
+          <select id="filter-district" class="filter-select">
+            <option value="all">All Districts</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label class="filter-label" for="filter-type">School Type</label>
+          <select id="filter-type" class="filter-select">
+            <option value="all">All Types</option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button id="apply-filters" class="btn btn-primary">Apply</button>
+          <button id="reset-filters" class="btn btn-secondary">Reset</button>
+        </div>
+
+        <!-- Advanced Query Toggle -->
+        <button id="advanced-toggle" class="adv-toggle-btn">⊕ Advanced Spatial Query</button>
+        <div id="advanced-panel">
+          <div class="adv-panel-inner">
+            <div class="adv-section-label">MATCH:</div>
+            <select id="query-logic" class="filter-select" style="margin-bottom:8px;">
+              <option value="AND">All rules (AND)</option>
+              <option value="OR">Any rule (OR)</option>
+            </select>
+
+            <div id="query-rules-container"></div>
+            <button id="add-rule-btn" class="adv-add-btn">+ Add Attribute Rule</button>
+
+            <div class="adv-section-label" style="margin-top:10px;">SPATIAL:</div>
+            <div id="spatial-rules-container"></div>
+            <button id="add-spatial-btn" class="adv-add-btn">+ Add Spatial Rule</button>
+
+            <div class="filter-actions" style="margin-top:10px;">
+              <button id="apply-adv" class="btn btn-primary">Run Query</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Statistics ────────────────────────────────────────────────────── -->
+      <div class="panel-section" id="stats-section">
+        <div class="panel-title collapsible" data-target="stats-body">Statistics <span class="collapse-arrow">▾</span></div>
+        <div id="stats-body">
+          <!-- KPI Card -->
+          <div class="kpi-card">
+            <div class="kpi-title">TOTAL SCHOOLS</div>
+            <div class="kpi-value" id="kpi-total-schools">—</div>
+          </div>
+          <!-- Dynamic Bar Charts -->
+          <div id="stats-dynamic-content">
+            <!-- Populated by statistics.js -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Results ───────────────────────────────────────────────────────── -->
+      <div class="panel-section" id="results-section">
+        <div class="panel-title collapsible" data-target="results-body">
+          Results <span id="result-count" class="result-count-badge"></span>
+          <span class="collapse-arrow">▾</span>
+        </div>
+        <div id="results-body">
+          <div id="results-list">
+            <div class="results-placeholder">Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Legend ────────────────────────────────────────────────────────── -->
+      <div class="panel-section">
+        <div class="panel-title collapsible" data-target="legend-body">Legend <span class="collapse-arrow">▾</span></div>
+        <div id="legend-body">
+          <div class="legend-group-label">Schools</div>
+          <div id="legend-schools"></div>
+
+          <div class="legend-group-label" style="margin-top:8px;">Infrastructure</div>
+          <div id="legend-infra">
+            <div class="legend-row"><div class="legend-line-sym" style="background:#C0862A;height:3px;"></div><span>Freeway</span></div>
+            <div class="legend-row"><div class="legend-line-sym" style="background:#A07020;height:2px;"></div><span>Highway</span></div>
+            <div class="legend-row"><div class="legend-line-sym" style="background:#2E6DA4;height:2px;"></div><span>Blue MAX</span></div>
+            <div class="legend-row"><div class="legend-line-sym" style="background:#3A8A4A;height:2px;"></div><span>Green MAX</span></div>
+            <div class="legend-row"><div class="legend-line-sym" style="background:#C0392B;height:2px;"></div><span>Red MAX</span></div>
+            <div class="legend-row"><div class="legend-line-sym" style="background:#5B8DB8;height:1px;opacity:0.6;"></div><span>Streams</span></div>
+            <div class="legend-row">
+              <div class="legend-poly-sym"></div><span>School District</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Layer Control ─────────────────────────────────────────────────── -->
+      <div class="panel-section">
+        <div class="panel-title collapsible" data-target="layer-body">Layers <span class="collapse-arrow">▾</span></div>
+        <div id="layer-body">
+          <div id="layer-control-list"></div>
+        </div>
+      </div>
+
+    </div><!-- /#sidebar-scroll -->
+  </aside>
+
+  <!-- ─── MAP ──────────────────────────────────────────────────────────────── -->
+  <main id="map-container">
+    <div id="map"></div>
+
+
+
+    <!-- Loading overlay -->
+    <div id="loading-overlay">
+      <div class="loading-inner">
+        <div class="loading-icon">🗺</div>
+        <div class="loading-title">School Infrastructure GIS</div>
+        <div class="loading-sub">Portland · Multnomah County</div>
+        <div class="loading-bar-track"><div id="loading-bar-fill"></div></div>
+        <div id="loading-message">Initializing…</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ─── STATUS BAR ───────────────────────────────────────────────────────── -->
+  <footer id="status-bar">
+    <span id="coord-display">—</span>
+    <span class="status-sep">|</span>
+    <span id="zoom-display">Zoom 11</span>
+    <span class="status-sep">|</span>
+    <span id="scale-display">1 : —</span>
+    <span class="status-sep">|</span>
+    <span id="view-level">District View</span>
+    <span class="status-sep">|</span>
+    <span id="app-status">Loading…</span>
+    <span style="flex:1"></span>
+    <span id="map-attribution"></span>
+  </footer>
+
+</div><!-- /#app -->
+
+<!-- Scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script src="https://api.mapbox.com/mapbox.js/plugins/leaflet-fullscreen/v1.0.1/Leaflet.fullscreen.min.js"></script>
+<script src="js/utils.js?v=13"></script>
+<script src="js/map.js?v=13"></script>
+<script src="js/visualization.js?v=13"></script>
+<script src="js/popups.js?v=13"></script>
+<script src="js/layers.js?v=13"></script>
+<script src="js/schools.js?v=13"></script>
+<script src="js/statistics.js?v=13"></script>
+<script src="js/search.js?v=13"></script>
+<script src="js/filters.js?v=13"></script>
+<script src="js/legend.js?v=13"></script>
+<script src="js/animation.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
+<script>
+// Mobile sidebar drawer
+(function() {
+  var mq = window.matchMedia('(max-width: 900px)');
+  var btn = document.getElementById('mobile-menu-btn');
+  var backdrop = document.getElementById('sidebar-backdrop');
+  var app = document.getElementById('app');
+
+  function applyMobile(isMobile) {
+    if (btn) btn.style.display = isMobile ? 'flex' : 'none';
+  }
+
+  function openSidebar()  { app.classList.add('sidebar-open'); }
+  function closeSidebar() { app.classList.remove('sidebar-open'); }
+
+  mq.addEventListener('change', function(e) { applyMobile(e.matches); closeSidebar(); });
+  applyMobile(mq.matches);
+
+  if (btn) btn.addEventListener('click', function() {
+    app.classList.toggle('sidebar-open');
+  });
+  if (backdrop) backdrop.addEventListener('click', closeSidebar);
+})();
+</script>
+
+</body>
+</html>
