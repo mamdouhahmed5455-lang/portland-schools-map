@@ -17,7 +17,7 @@ const MapModule = (() => {
             maxZoom: 19,
             zoomControl: false,
             attributionControl: false,
-            preferCanvas: false,
+            preferCanvas: true,
             fullscreenControl: true,
             fullscreenControlOptions: { position: 'topright' }
         });
